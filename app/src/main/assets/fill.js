@@ -21,7 +21,10 @@
      break;
    }
  }
- if(!candidates.length)return {error:'No supported details form is visible. Wait until the pilgrim name and age fields appear, then tap AUTO FILL.'};
+ if(!candidates.length){
+ const counts=Object.fromEntries([...Object.values(darshan),...Object.values(seva),...Object.values(generalSpecs)].map(spec=>[spec[0],find(doc,spec).length]));
+ return {error:'QuickFill 0.7: supported form not found. Open the booking details page. Detected visible fields: '+(Object.entries(counts).filter(([k,v])=>v>0).map(([k,v])=>k+'='+v).join(', ')||'none')};
+ }
  if(candidates.length>1)return {error:'Multiple booking forms are visible. Open a single booking details form and try again.'};
  const {scope,specs,kind}=candidates[0],matches=(root,k)=>find(root,specs[k]);
  const names=matches(scope,'name'),keys=Object.keys(specs),rows=[];
@@ -83,63 +86,30 @@
  async function selectSaved(input,saved,label,canonical){
    if(!saved){notes.push(label+' has no saved choice.');return;}
    const same=value=>canonical(value)===canonical(saved);
-   if(input.value){
-     if(same(input.value))already++;
-     else notes.push(label+' already has a different selection.');
-     return;
-   }
+   if(input.value){if(same(input.value))already++;else notes.push(label+' already has a different selection.');return;}
    if(!await waitFor(()=>input.isConnected&&!input.disabled&&visible(input))){
-     notes.push(label+' is unavailable on the website.');return;
+     notes.push(label+' is not enabled by the website. Select manually when available.');return;
    }
    const wrapper=input.parentElement;
    if(!input.readOnly||wrapper.querySelectorAll('input').length!==1){
-     notes.push(label+' has an unfamiliar menu. Choose it on the website.');return;
+     notes.push(label+' has an unfamiliar control. Select manually.');return;
    }
-   const popups=()=>Array.from(doc.querySelectorAll('[role="listbox"],[role="menu"]')).filter(visible);
-   const previouslyVisible=new Set(popups());
-   function choices(){
-     const linked=(input.getAttribute('aria-controls')||input.getAttribute('aria-owns')||'')
-       .split(/\s+/).map(id=>id&&doc.getElementById(id)).filter(el=>el&&visible(el));
-     const opened=popups().filter(el=>!previouslyVisible.has(el));
-     const roots=[wrapper,...linked];
-     if(!linked.length&&opened.length===1)roots.push(opened[0]);
-     const hits=new Set();
-     for(const root of roots){
-       for(const el of root.querySelectorAll('*')){
-         if(!visible(el)||!same(el.getAttribute('aria-label')||el.textContent))continue;
-         if(el.closest('a,button[type="submit"],[disabled],[aria-disabled="true"]'))continue;
-         if(el.closest('button')?.type==='submit'&&el.closest('form'))continue;
-         if(el.matches('input,img,svg')||el.contains(input))continue;
-         const item=el.closest('[role="option"],[role="menuitem"],li,button');
-         hits.add(item&&root.contains(item)?item:el);
-       }
-     }
-     return [...hits].filter(el=>![...hits].some(other=>other!==el&&el.contains(other)));
-   }
-   function press(el){
-     const init={bubbles:true,cancelable:true,view:doc.defaultView,button:0};
-     el.dispatchEvent(new doc.defaultView.MouseEvent('mousedown',init));
-     if(!el.isConnected||same(input.value))return;
-     el.dispatchEvent(new doc.defaultView.MouseEvent('mouseup',init));
-     if(el.isConnected&&!same(input.value))el.click();
-   }
-   if(!choices().length){
-     input.focus({preventScroll:true});
-     if(!choices().length)press(input);
-     await waitFor(()=>choices().length>0);
-   }
-   if(!choices().length){
+   const options=()=>Array.from(wrapper.querySelectorAll('.dropdown_scroll ul > li')).filter(el=>visible(el)&&!el.closest('[disabled],[aria-disabled="true"]'));
+   if(!options().length){input.click();await waitFor(()=>options().length>0||!input.isConnected);}
+   if(!options().length&&input.isConnected&&!input.disabled&&!input.value){
      const icons=Array.from(wrapper.querySelectorAll('img[alt="dropdown icon"]')).filter(visible);
-     if(icons.length===1){press(icons[0]);await waitFor(()=>choices().length>0);}
+     if(icons.length===1){icons[0].click();await waitFor(()=>options().length>0||!input.isConnected);}
    }
-   const matches=choices();
+   const matches=options().filter(el=>same(el.textContent));
    if(matches.length!==1||!input.isConnected||input.disabled||input.value){
-     notes.push(label+(matches.length>1?' has multiple matching options.':' did not expose a matching option for '+saved+'.')+' Open this dropdown and check the listed choices.');return;
+     if(input.value&&same(input.value)){already++;return;}
+     notes.push(label+' did not expose one matching option. Select manually.');return;
    }
-   press(matches[0]);
+   matches[0].click();
    if(await waitFor(()=>input.isConnected&&same(input.value)))filled++;
-   else notes.push(label+' did not confirm the saved choice. Check its menu.');
+   else notes.push(label+' selection was not confirmed. Select manually.');
  }
+
  if(kind==='Seva'){
  for(const [k,spec] of Object.entries(generalSpecs)){
  const e=find(scope,spec)[0],v=String(general[k]||'').trim();

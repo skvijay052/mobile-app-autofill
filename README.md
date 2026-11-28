@@ -16,5 +16,8 @@ Based on user-provided Sri PAT HTML: fname, age, gender, photoIdType, idProofNum
 ## Darshan and Seva support (v0.3)
 Supports the supplied Sri PAT form and Laksha Kumkumarchana Seva HTML. Seva adds optional locally saved Gothram, Email Address, City, State, Country, Pincode, used only when the matching General Details and Gruhastha Details form is detected. One Seva ticket can show two people. Saved profiles fill the first rows in order. Enter any remaining people manually. Old encrypted profile arrays migrate on next save; package ID is unchanged from v0.2. QuickFill waits for dependent dropdowns to become available. Select any unavailable or unrecognized choice on the website. Other forms need verification.
  
+## v0.7 — exact supplied Seva dropdowns
+Saved Gender choices: Male, Female, Transgender. Saved Photo ID Proof choices: Aadhaar Card, Passport (older Aadhaar values migrate in the editor). Select only a uniquely matching visible list item in the current field's own dropdown_scroll menu. Never alter disabled or read-only fields directly. The form-not-found diagnostic includes recognized field names/counts only, not values. Live mobile testing still required. Other Darshan variants may have different ID options.
+
 ## Limitations
 Authenticated live TTD form selectors and WebView login/payment have not been verified. Custom dropdowns may require manual input. Do not attempt to circumvent restrictions. This is a prototype, not audited production software. Compared with the previous Kotlin app, the package ID changes and previous saved data is not migrated; system-wide autofill and general address/email fields are not included in this safer version. Uninstall the old app if no longer needed.
