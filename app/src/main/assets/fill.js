@@ -7,15 +7,22 @@
  const generalSpecs={gothram:['pilgrimGothram','Gothram'],email:['pilgrimEmail','Email Address'],city:['pilgrimCity','City'],state:['pilgrimState','State'],country:['pilgrimCountry','Country'],pincode:['pilgrimPincode','Pincode']};
  const norm=s=>String(s||'').trim().toLowerCase().replace(/\s+/g,' ');
  const visible=e=>e.isConnected&&e.getClientRects().length>0&&doc.defaultView.getComputedStyle(e).visibility==='visible';
- const find=(root,spec)=>Array.from(root.querySelectorAll('input[name="'+spec[0]+'"]')).filter(e=>visible(e)&&norm(e.getAttribute('label'))===norm(spec[1]));
+ const find=(root,spec)=>Array.from(root.querySelectorAll('input[name="'+spec[0]+'"]')).filter(e=>visible(e)&&(!e.hasAttribute('label')||norm(e.getAttribute('label'))===norm(spec[1])));
  const candidates=[];
  for(const scope of doc.querySelectorAll('[class*="_customerDetailsContainer"]'))if(find(scope,darshan.name).length)candidates.push({scope,specs:darshan,kind:'Sri PAT Darshan'});
- for(const scope of doc.querySelectorAll('[class*="_container"]')){
- if(!Array.from(scope.querySelectorAll('span')).some(e=>norm(e.textContent)==='gruhastha details'))continue;
- if(!Array.from(scope.querySelectorAll('span')).some(e=>norm(e.textContent)==='general details'))continue;
- if(Object.values(generalSpecs).every(spec=>find(scope,spec).length===1)&&find(scope,seva.name).length)candidates.push({scope,specs:seva,kind:'Seva'});
+ // Anchor each Seva form to its Gothram field. Nested layout wrappers can
+ // contain the same form, so count each physical form only once.
+ for(const anchor of find(doc,generalSpecs.gothram)){
+   for(let scope=anchor.parentElement;scope;scope=scope.parentElement){
+     if(find(scope,generalSpecs.gothram).length>1)break;
+     if(!find(scope,seva.name).length)continue;
+     if(!Object.values(generalSpecs).every(spec=>find(scope,spec).length===1))continue;
+     candidates.push({scope,specs:seva,kind:'Seva'});
+     break;
+   }
  }
- if(candidates.length!==1)return {error:'Supported Darshan or Seva form not uniquely found. Open the booking details page and try again.'};
+ if(!candidates.length)return {error:'No supported details form is visible. Wait until the pilgrim name and age fields appear, then tap AUTO FILL.'};
+ if(candidates.length>1)return {error:'Multiple booking forms are visible. Open a single booking details form and try again.'};
  const {scope,specs,kind}=candidates[0],matches=(root,k)=>find(root,specs[k]);
  const names=matches(scope,'name'),keys=Object.keys(specs),rows=[];
  if(!Array.isArray(profiles)||!profiles.length||profiles.length>names.length||(kind!=='Seva'&&names.length!==profiles.length))return {error:'Visible person rows and saved profiles differ. Save exactly one profile per visible pilgrim or Gruhastha row.'};
