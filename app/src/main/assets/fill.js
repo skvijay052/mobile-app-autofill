@@ -18,7 +18,7 @@
  if(candidates.length!==1)return {error:'Supported Darshan or Seva form not uniquely found. Open the booking details page and try again.'};
  const {scope,specs,kind}=candidates[0],matches=(root,k)=>find(root,specs[k]);
  const names=matches(scope,'name'),keys=Object.keys(specs),rows=[];
- if(!Array.isArray(profiles)||!profiles.length||names.length!==profiles.length)return {error:'Visible person rows and saved profiles differ. Save exactly one profile per visible pilgrim or Gruhastha row.'};
+ if(!Array.isArray(profiles)||!profiles.length||profiles.length>names.length||(kind!=='Seva'&&names.length!==profiles.length))return {error:'Visible person rows and saved profiles differ. Save exactly one profile per visible pilgrim or Gruhastha row.'};
  for(const name of names){
  let p=name.parentElement,row=null;
  while(p&&p!==scope){
@@ -47,7 +47,8 @@
  if(setEmpty(e,v))filled++;else{skipped++;if(e.value!==v)notes.push('General Details: review '+spec[1]+'.');}
  }
  }
- for(let i=0;i<rows.length;i++){
+ if(rows.length>profiles.length)notes.push('Enter details manually for Gruhastha rows '+(profiles.length+1)+' through '+rows.length+'.');
+ for(let i=0;i<profiles.length;i++){
  const r=rows[i],p=profiles[i]||{},prefix=(kind==='Seva'?'Gruhastha ':'Pilgrim ')+(i+1)+': ';
  const n=String(p.name||'').trim(),a=String(p.age||'').trim();
  if(!n||!/^\d{1,3}$/.test(a)||Number(a)>120||(r.name.value&&norm(r.name.value)!==norm(n))||(r.age.value&&Number(r.age.value)!==Number(a))){skipped+=5;notes.push(prefix+'name or age conflicts with saved profile. Review manually.');continue;}
