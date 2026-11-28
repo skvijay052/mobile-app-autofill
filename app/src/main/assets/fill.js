@@ -23,7 +23,7 @@
  }
  if(!candidates.length){
  const counts=Object.fromEntries([...Object.values(darshan),...Object.values(seva),...Object.values(generalSpecs)].map(spec=>[spec[0],find(doc,spec).length]));
- return {error:'QuickFill 0.10: supported form not found. Open the booking details page. Detected visible fields: '+(Object.entries(counts).filter(([k,v])=>v>0).map(([k,v])=>k+'='+v).join(', ')||'none')};
+ return {error:'QuickFill 0.11: supported form not found. Open the booking details page. Detected visible fields: '+(Object.entries(counts).filter(([k,v])=>v>0).map(([k,v])=>k+'='+v).join(', ')||'none')};
  }
  if(candidates.length>1)return {error:'Multiple booking forms are visible. Open a single booking details form and try again.'};
  const {scope,specs,kind}=candidates[0],matches=(root,k)=>find(root,specs[k]);
@@ -187,8 +187,16 @@
  const n=String(p.name||'').trim(),a=String(p.age||'').trim();
  if(!n||!/^\d{1,3}$/.test(a)||Number(a)>120||(r.name.value&&norm(r.name.value)!==norm(n))||(r.age.value&&Number(r.age.value)!==Number(a))){skipped+=5;notes.push(prefix+'name or age conflicts with saved profile. Review manually.');continue;}
  for(const [k,v] of [['name',n],['age',a]]){writeField(r[k],v,prefix+specs[k][1]);}
- await selectSaved(r.gender,p.gender,prefix+'Gender',norm);
- await selectSaved(r.idType,p.idType,prefix+'Photo ID Proof',idType);
+ if(data.manualDropdowns===true){
+   for(const [key,canon] of [['gender',norm],['idType',idType]]){
+     const e=r[key],v=p[key];
+     if(v&&e.value&&canon(e.value)===canon(v))already++;
+     else {skipped++;notes.push(prefix+specs[key][1]+': select or review manually on the website.');}
+   }
+ }else{
+   await selectSaved(r.gender,p.gender,prefix+'Gender',norm);
+   await selectSaved(r.idType,p.idType,prefix+'Photo ID Proof',idType);
+ }
  const id=String(p.idNumber||'').trim();
  if(!id){skipped++;continue;}
  if(r.idType.value&&idType(r.idType.value)===idType(p.idType))await waitFor(()=>r.idNumber.isConnected&&!r.idNumber.disabled&&!r.idNumber.readOnly);

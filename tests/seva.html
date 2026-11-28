@@ -75,6 +75,18 @@
   document.body.prepend(original.cloneNode(true));
   data.replaceGeneral=false;
   }
+  // App's guided mode must not open dropdowns or set read-only values.
+  data.manualDropdowns=true;
+  let clicks=0;
+  field('gender').onclick=()=>{clicks++;};
+  field('idType').onclick=()=>{clicks++;};
+  const guided=await run();
+  check(guided.filled===8 && clicks===0 && !field('gender').value && !field('idType').value && !field('idNumber').value,'guided mode must leave dropdowns and disabled ID alone');
+  field('gender').value='Male';
+  field('idType').disabled=false;field('idType').value='Aadhaar Card';
+  field('idNumber').disabled=false;
+  const guidedRetry=await run();
+  check(guidedRetry.filled===1 && guidedRetry.already===10 && field('idNumber').value==='TEST123' && clicks===0,'guided retry failed');
   document.querySelector('output').textContent='PASS';
 })().catch(e => document.querySelector('output').textContent=e.message);
 </script>

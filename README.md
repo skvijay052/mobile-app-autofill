@@ -28,5 +28,8 @@ Recognizes single-field nested wrappers, tries normal click without pre-focusing
 ## v0.10 — live menu diagnostic
 Use Check dropdown on the browser toolbar, then manually open a Gender or Photo ID Proof menu. The diagnostic samples visible menus, option counts and single-field wrapper association; it reads no personal values and does not click or modify the site. Existing autofill logic remains unchanged. This is a diagnostic version, not a confirmed live selection fix.
 
+## v0.11 — guided manual dropdown mode
+The Android app now uses guided manual selection for Gender and Photo ID Proof, because repeated live mobile tests did not expose their options. The Show saved dropdown choices panel displays the saved choices for each person without displaying ID numbers. AUTO FILL TEXT / ID fills supported editable fields only if the portal permits it; after manual ID proof selection it can fill the enabled matching ID number. No menu click is attempted in this mode. The existing simulated regressions are retained and guided mode is covered by additional assertions. This is a fallback workflow, not a fix for automatic dropdown selection.
+
 ## Limitations
 Authenticated live TTD form selectors and WebView login/payment have not been verified. Custom dropdowns may require manual input. Do not attempt to circumvent restrictions. This is a prototype, not audited production software. Compared with the previous Kotlin app, the package ID changes and previous saved data is not migrated; system-wide autofill and general address/email fields are not included in this safer version. Uninstall the old app if no longer needed.
