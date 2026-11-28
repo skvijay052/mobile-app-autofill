@@ -1,0 +1,14 @@
+# QuickFill — unofficial TTD booking assistant (prototype)
+Android 8+ (API 26). Not affiliated with TTD. This application saves pilgrim details locally using Android Keystore AES-GCM encryption and fills supported empty fields only after explicit user confirmation. It does not automate login, OTP, CAPTCHA, queue, booking or payment. Use autofill only if the portal permits it.
+
+## Download the APK
+Open [GitHub Actions](https://github.com/skvijay052/mobile-app-autofill/actions), select the latest successful **Build Android APK** run for this version, then download the **mobile-autofill-debug-apk** artifact. Sign into GitHub, extract the ZIP, and open app-debug.apk on your Android phone. This is a debug build for testing only.
+
+## Build
+JDK 17, Gradle 8.9, Android SDK 35. Run gradle assembleDebug. Output: app/build/outputs/apk/debug/app-debug.apk.
+
+## Use
+Save one or more pilgrim profiles, open the official TTD website, manually navigate to the correct form, check that visible row count and order match saved profiles, tap AUTO FILL, then confirm. Review all fields before manually submitting. Delete local details when no longer needed. ID numbers are optional. No backend or exposed JavaScript bridge. External navigation is blocked; use official Chrome portal if external authentication/payment is required.
+
+## Limitations
+Authenticated live TTD form selectors and WebView login/payment have not been verified. Custom dropdowns may require manual input. Do not attempt to circumvent restrictions. This is a prototype, not audited production software. Compared with the previous Kotlin app, the package ID changes and previous saved data is not migrated; system-wide autofill and general address/email fields are not included in this safer version. Uninstall the old app if no longer needed.
