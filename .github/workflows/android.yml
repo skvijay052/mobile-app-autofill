@@ -21,7 +21,7 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: 8.11.1
+          gradle-version: 9.3.1
       - name: Test Seva autofill in Chrome
         run: |
           python3 -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1 &
@@ -31,14 +31,14 @@ jobs:
           google-chrome --headless --no-sandbox --disable-gpu --virtual-time-budget=20000 --dump-dom http://127.0.0.1:8765/tests/seva.html > "$RUNNER_TEMP/seva-result.html"
           grep -o '<output id="result">[^<]*</output>' "$RUNNER_TEMP/seva-result.html"
           grep -q '<output id="result">PASS</output>' "$RUNNER_TEMP/seva-result.html"
-      - name: Set up Android SDK and platform 36
+      - name: Set up Android SDK and platform 37
         uses: android-actions/setup-android@v4
         with:
-          packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
+          packages: 'platform-tools platforms;android-37 build-tools;36.0.0'
       - name: Verify Android SDK
         run: |
           command -v sdkmanager
-          test -f "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platforms/android-36/android.jar"
+          test -f "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platforms/android-37/android.jar"
       - name: Build debug APK
         run: gradle assembleDebug
       - name: Upload APK
