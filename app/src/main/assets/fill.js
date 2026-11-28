@@ -1,13 +1,24 @@
-(function fillPilgrims(profiles, doc=document, loc=location, topLevel=window.top===window.self) {
+(function fillPilgrims(data, doc=document, loc=location, topLevel=window.top===window.self) {
  if(!topLevel||loc.protocol!=='https:'||(loc.port&&loc.port!=='443')||!['ttdevasthanams.ap.gov.in','tirupatibalaji.ap.gov.in'].includes(loc.hostname))return {error:'Open the official TTD booking form first.'};
- const specs={name:['fname','Name'],age:['age','Age'],gender:['gender','Gender'],idType:['photoIdType','Photo ID Proof'],idNumber:['idProofNumber','Photo Id Number']};
+ const profiles=Array.isArray(data)?data:data?.profiles;
+ const general=Array.isArray(data)?{}:(data?.general||{});
+ const darshan={name:['fname','Name'],age:['age','Age'],gender:['gender','Gender'],idType:['photoIdType','Photo ID Proof'],idNumber:['idProofNumber','Photo Id Number']};
+ const seva={name:['name','Name'],age:['age','Age'],gender:['gender','Gender'],idType:['idType','Photo ID Proof'],idNumber:['idNumber','Photo ID Number']};
+ const generalSpecs={gothram:['pilgrimGothram','Gothram'],email:['pilgrimEmail','Email Address'],city:['pilgrimCity','City'],state:['pilgrimState','State'],country:['pilgrimCountry','Country'],pincode:['pilgrimPincode','Pincode']};
  const norm=s=>String(s||'').trim().toLowerCase().replace(/\s+/g,' ');
  const visible=e=>e.isConnected&&e.getClientRects().length>0&&doc.defaultView.getComputedStyle(e).visibility==='visible';
- const matches=(root,k)=>Array.from(root.querySelectorAll('input[name="'+specs[k][0]+'"]')).filter(e=>visible(e)&&norm(e.getAttribute('label'))===norm(specs[k][1]));
- const scopes=Array.from(doc.querySelectorAll('[class*="_customerDetailsContainer"]')).filter(s=>matches(s,'name').length>0);
- if(scopes.length!==1)return {error:'Supported Sri PAT pilgrim form not found. Open Pilgrim Details and try again.'};
- const scope=scopes[0],names=matches(scope,'name'),keys=Object.keys(specs),rows=[];
- if(!Array.isArray(profiles)||!profiles.length||names.length!==profiles.length)return {error:'Ticket count and saved pilgrim count differ. Match them before filling.'};
+ const find=(root,spec)=>Array.from(root.querySelectorAll('input[name="'+spec[0]+'"]')).filter(e=>visible(e)&&norm(e.getAttribute('label'))===norm(spec[1]));
+ const candidates=[];
+ for(const scope of doc.querySelectorAll('[class*="_customerDetailsContainer"]'))if(find(scope,darshan.name).length)candidates.push({scope,specs:darshan,kind:'Sri PAT Darshan'});
+ for(const scope of doc.querySelectorAll('[class*="_container"]')){
+ if(!Array.from(scope.querySelectorAll('span')).some(e=>norm(e.textContent)==='gruhastha details'))continue;
+ if(!Array.from(scope.querySelectorAll('span')).some(e=>norm(e.textContent)==='general details'))continue;
+ if(Object.values(generalSpecs).every(spec=>find(scope,spec).length===1)&&find(scope,seva.name).length)candidates.push({scope,specs:seva,kind:'Seva'});
+ }
+ if(candidates.length!==1)return {error:'Supported Darshan or Seva form not uniquely found. Open the booking details page and try again.'};
+ const {scope,specs,kind}=candidates[0],matches=(root,k)=>find(root,specs[k]);
+ const names=matches(scope,'name'),keys=Object.keys(specs),rows=[];
+ if(!Array.isArray(profiles)||!profiles.length||names.length!==profiles.length)return {error:'Visible person rows and saved profiles differ. Save exactly one profile per visible pilgrim or Gruhastha row.'};
  for(const name of names){
  let p=name.parentElement,row=null;
  while(p&&p!==scope){
@@ -21,14 +32,23 @@
  const idType=s=>{const n=norm(s);return ['aadhaar','aadhaar card','aadhar','aadhar card'].includes(n)?'aadhaar':n;};
  let filled=0,skipped=0;const notes=[];
  function setEmpty(e,v){
- if(!v||!visible(e)||e.disabled||e.readOnly||e.value||!['text','number','tel'].includes(e.type))return false;
+ if(!v||!visible(e)||e.disabled||e.readOnly||e.value||!['text','number','tel','email'].includes(e.type))return false;
  if(e.maxLength>=0&&v.length>e.maxLength)return false;
  const setter=Object.getOwnPropertyDescriptor(doc.defaultView.HTMLInputElement.prototype,'value')?.set;
  if(!setter)return false;setter.call(e,v);if(e.value!==v)return false;
  e.dispatchEvent(new doc.defaultView.Event('input',{bubbles:true}));e.dispatchEvent(new doc.defaultView.Event('change',{bubbles:true}));return e.isConnected&&e.value===v;
  }
+ if(kind==='Seva'){
+ for(const [k,spec] of Object.entries(generalSpecs)){
+ const e=find(scope,spec)[0],v=String(general[k]||'').trim();
+ if(!v){skipped++;notes.push('General Details: enter '+spec[1]+' manually.');continue;}
+ if(k==='pincode'&&!/^\d{6}$/.test(v)){skipped++;notes.push('General Details: review six-digit Pincode.');continue;}
+ if(k==='email'&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)){skipped++;notes.push('General Details: review Email Address.');continue;}
+ if(setEmpty(e,v))filled++;else{skipped++;if(e.value!==v)notes.push('General Details: review '+spec[1]+'.');}
+ }
+ }
  for(let i=0;i<rows.length;i++){
- const r=rows[i],p=profiles[i]||{},prefix='Pilgrim '+(i+1)+': ';
+ const r=rows[i],p=profiles[i]||{},prefix=(kind==='Seva'?'Gruhastha ':'Pilgrim ')+(i+1)+': ';
  const n=String(p.name||'').trim(),a=String(p.age||'').trim();
  if(!n||!/^\d{1,3}$/.test(a)||Number(a)>120||(r.name.value&&norm(r.name.value)!==norm(n))||(r.age.value&&Number(r.age.value)!==Number(a))){skipped+=5;notes.push(prefix+'name or age conflicts with saved profile. Review manually.');continue;}
  for(const [k,v] of [['name',n],['age',a]]){if(setEmpty(r[k],v))filled++;else skipped++;}
@@ -43,5 +63,5 @@
  if(!r.name.isConnected||!r.age.isConnected||norm(r.name.value)!==norm(n)||!r.age.value||Number(r.age.value)!==Number(a)){skipped++;notes.push(prefix+'review name and age before filling ID.');continue;}
  if(setEmpty(r.idNumber,id))filled++;else skipped++;
  }
- return {filled,skipped,notice:notes.length?notes.join('\n'):'Review all fields. Existing values are not overwritten. Fill remaining fields manually.'};
+ return {form:kind,filled,skipped,notice:notes.length?notes.join('\n'):'Review all fields. Existing values are not overwritten. Fill remaining fields manually.'};
 })
