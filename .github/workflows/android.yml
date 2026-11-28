@@ -1,7 +1,7 @@
 name: Build Android APK
 on:
   push:
-    branches: [main]
+    branches: [main, firefox-edition]
   workflow_dispatch:
 
 permissions:
@@ -21,7 +21,7 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: 8.9
+          gradle-version: 8.11.1
       - name: Test Seva autofill in Chrome
         run: |
           python3 -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1 &
@@ -31,11 +31,13 @@ jobs:
           google-chrome --headless --no-sandbox --disable-gpu --virtual-time-budget=20000 --dump-dom http://127.0.0.1:8765/tests/seva.html > "$RUNNER_TEMP/seva-result.html"
           grep -o '<output id="result">[^<]*</output>' "$RUNNER_TEMP/seva-result.html"
           grep -q '<output id="result">PASS</output>' "$RUNNER_TEMP/seva-result.html"
+      - name: Install Android SDK 36
+        run: sdkmanager 'platforms;android-36'
       - name: Build debug APK
         run: gradle assembleDebug
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: mobile-autofill-debug-apk
+          name: quickfill-firefox-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error

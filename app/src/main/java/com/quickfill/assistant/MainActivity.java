@@ -5,7 +5,9 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.text.InputType;
 import android.view.*;
-import android.webkit.*;
+import org.mozilla.geckoview.*;
+import org.mozilla.geckoview.GeckoSession.NavigationDelegate.LoadRequest;
+import org.mozilla.geckoview.AllowOrDeny;
 import android.widget.*;
 import org.json.*;
 import java.io.*;
@@ -18,7 +20,7 @@ public class MainActivity extends Activity {
  private JSONArray saved=new JSONArray();
  private JSONObject general=new JSONObject();
  private final LinkedHashMap<String,EditText> generalInputs=new LinkedHashMap<>();
- private Vault vault; private LinearLayout root,cards; private WebView web; private TextView address;
+ private Vault vault; private LinearLayout root,cards; private GeckoView web; private GeckoSession session; private static GeckoRuntime runtime; private WebExtension.Port port; private String currentUrl=HOME; private boolean canGoBack=false,fillBusy=false; private String requestId=null; private Button fillButton; private TextView address;
  private boolean browser=false,ready=false,loadFailed=false;
  @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE,WindowManager.LayoutParams.FLAG_SECURE);vault=new Vault(this);try{String raw=vault.load(); if(raw.trim().startsWith("[")){saved=new JSONArray(raw);}else{JSONObject data=new JSONObject(raw);saved=data.getJSONArray("profiles");general=data.getJSONObject("general");}}catch(Exception e){message("Saved data could not be opened. Clear it before saving again.");loadFailed=true;}showProfiles();}
  private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
@@ -36,7 +38,7 @@ public class MainActivity extends Activity {
  JSONObject json()throws Exception{String n=name.getText().toString().trim(),a=age.getText().toString().trim();String g=gender.getSelectedItem().toString(),t=idType.getSelectedItem().toString(),i=id.getText().toString().trim();if(n.isEmpty()||a.isEmpty()||Integer.parseInt(a)<0||Integer.parseInt(a)>120||g.equals("Select"))throw new IllegalArgumentException();if(!i.isEmpty()&&t.equals("Select"))throw new IllegalArgumentException();return new JSONObject().put("name",n).put("age",a).put("gender",g).put("idType",t.equals("Select")?"":t).put("idNumber",i);}
  }
  private void add(JSONObject o){rows.add(new Profile(o));}
- private void showProfiles(){if(web!=null){web.destroy();web=null;}browser=false;ready=false;layout();root.addView(text("QuickFill 0.11",30));root.addView(text("Unofficial booking assistant • saved details stay on this device",14));ScrollView scroll=new ScrollView(this);LinearLayout content=column();scroll.addView(content);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));generalInputs.clear();content.addView(text("General Details (for Seva bookings)",20));content.addView(text("Optional when saving for Darshan; required on the shown Seva form.",13));
+ private void showProfiles(){closeBrowser();browser=false;ready=false;layout();root.addView(text("QuickFill Firefox 0.12",30));root.addView(text("Unofficial booking assistant • saved details stay on this device",14));ScrollView scroll=new ScrollView(this);LinearLayout content=column();scroll.addView(content);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));generalInputs.clear();content.addView(text("General Details (for Seva bookings)",20));content.addView(text("Optional when saving for Darshan; required on the shown Seva form.",13));
  generalInputs.put("gothram",field(content,"Gothram",general.optString("gothram"),InputType.TYPE_CLASS_TEXT));
  generalInputs.put("email",field(content,"Email Address",general.optString("email"),InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS));
  generalInputs.put("city",field(content,"City",general.optString("city"),InputType.TYPE_CLASS_TEXT));
@@ -47,69 +49,88 @@ public class MainActivity extends Activity {
  content.addView(text("Pilgrim / Gruhastha Details",20));content.addView(text("Save profiles in booking form order. For Seva, you can complete the remaining people manually.",13));cards=column();content.addView(cards);rows.clear();for(int i=0;i<saved.length();i++){JSONObject p=saved.optJSONObject(i);if(p!=null)add(p);}if(rows.isEmpty())add(new JSONObject());content.addView(button("+ Add another pilgrim",()->add(new JSONObject())));root.addView(button("Save details",()->save()));root.addView(button("Open TTD website",()->{if(save())showBrowser();}));root.addView(button("Delete saved details",()->new AlertDialog.Builder(this).setTitle("Delete all saved profiles?").setNegativeButton("Cancel",null).setPositiveButton("Delete",(d,w)->{try{vault.clear();saved=new JSONArray();general=new JSONObject();loadFailed=false;showProfiles();}catch(Exception e){message("Could not delete saved data");}}).show()));}
  private boolean save(){if(loadFailed){message("Delete inaccessible saved data before saving again.");return false;}try{JSONArray a=new JSONArray();for(Profile r:rows)a.put(r.json());if(a.length()==0){message("Add at least one pilgrim");return false;}JSONObject g=new JSONObject();for(Map.Entry<String,EditText> e:generalInputs.entrySet())g.put(e.getKey(),e.getValue().getText().toString().trim());vault.save(new JSONObject().put("profiles",a).put("general",g).toString());saved=a;general=g;message("Details saved on this device");return true;}catch(IllegalArgumentException e){message("Check name, age, gender and ID type for every pilgrim");return false;}catch(Exception e){message("Could not save details securely");return false;}}
  private boolean official(String url){try{Uri u=Uri.parse(url);return "https".equals(u.getScheme())&&(u.getPort()==-1||u.getPort()==443)&&u.getUserInfo()==null&&("ttdevasthanams.ap.gov.in".equals(u.getHost())||"tirupatibalaji.ap.gov.in".equals(u.getHost()));}catch(Exception e){return false;}}
- private void showBrowser(){browser=true;ready=false;layout();LinearLayout tools=new LinearLayout(this);tools.addView(button("Profiles",()->showProfiles()));tools.addView(button("Back",()->{if(web.canGoBack())web.goBack();}));tools.addView(button("Reload",()->web.reload()));root.addView(tools);address=text("QuickFill 0.11 • "+HOME,12);root.addView(address);web=new WebView(this);WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);s.setJavaScriptCanOpenWindowsAutomatically(false);s.setSupportMultipleWindows(false);CookieManager.getInstance().setAcceptThirdPartyCookies(web,false);web.setWebViewClient(new WebViewClient(){@Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){if(!r.isForMainFrame())return false;if(official(r.getUrl().toString()))return false;message("External page blocked. Use the official website in Chrome if needed.");return true;}@Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap f){ready=false;address.setText("QuickFill 0.11 • "+url);if(!official(url))v.stopLoading();}@Override public void onPageFinished(WebView v,String url){ready=official(url)&&url.equals(v.getUrl());address.setText("QuickFill 0.11 • "+url);}});root.addView(web,new LinearLayout.LayoutParams(-1,0,1));Button fill=button("AUTO FILL TEXT / ID",()->fill());fill.setBackgroundTintList(android.content.res.ColorStateList.valueOf(ACCENT));fill.setTextColor(Color.WHITE);root.addView(fill);
- LinearLayout guide=column();guide.setPadding(dp(8),dp(4),dp(8),dp(4));
- TextView choiceHint=text("",14);LinearLayout controls=new LinearLayout(this);
- final int[] person={0};
- Runnable update=()->{JSONObject p=saved.optJSONObject(person[0]);if(p==null){choiceHint.setText("No saved profile");return;}choiceHint.setText("Person "+(person[0]+1)+" of "+saved.length()+" • Gender: "+p.optString("gender","Not saved")+" • ID proof: "+(p.optString("idType").isEmpty()?"Not saved":p.optString("idType")));};
- controls.addView(button("Previous person",()->{if(person[0]>0){person[0]--;update.run();}}),new LinearLayout.LayoutParams(0,-2,1));
- controls.addView(button("Next person",()->{if(person[0]+1<saved.length()){person[0]++;update.run();}}),new LinearLayout.LayoutParams(0,-2,1));
- guide.addView(choiceHint);guide.addView(controls);guide.addView(text("Tap the website dropdowns yourself, select the saved choices above, then tap AUTO FILL TEXT / ID again.",12));update.run();guide.setVisibility(View.GONE);
- Button toggle=button("Show saved dropdown choices",()->{guide.setVisibility(guide.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE);});
- root.addView(toggle);root.addView(guide);
- Button check=button("Check dropdown",()->checkDropdown());check.setFocusable(false);root.addView(check);web.loadUrl(HOME);}
- private void fill(){if(checking){message("Finish the dropdown check first");return;}if(!ready||web==null||!official(web.getUrl())){message("Wait for the official pilgrim form to load");return;}CheckBox replaceGeneral=new CheckBox(this);replaceGeneral.setText("Replace existing Seva General Details with saved values this time");new AlertDialog.Builder(this).setView(replaceGeneral).setTitle("Fill pilgrim details?").setMessage("Use "+saved.length()+" saved profile(s) in order. Select Gender and Photo ID Proof yourself on the website. This action fills supported editable fields only. General Details will be used only for supported Seva forms. Existing entries are preserved unless you select the General Details option below.").setNegativeButton("Cancel",null).setPositiveButton("Fill",(d,w)->{if(!ready||web==null||!official(web.getUrl()))return;try(InputStream in=getAssets().open("fill.js");ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] buf=new byte[4096];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);String script=new String(out.toByteArray(),StandardCharsets.UTF_8);String payload=JSONObject.quote(new JSONObject().put("profiles",saved).put("general",general).put("replaceGeneral",replaceGeneral.isChecked()).put("manualDropdowns",true).toString()).replace("\u2028","\\u2028").replace("\u2029","\\u2029");WebView target=web;
- String token="qf"+UUID.randomUUID().toString().replace("-","");
- String property=JSONObject.quote(token);
- String start="window["+property+"]=null;("+script+")(JSON.parse("+payload+")).then(r=>window["+property+"]=r).catch(()=>window["+property+"]={error:'Form changed. Review the visible fields.'});void 0";
- if(fillBusy){message("Auto Fill is already running");return;}
- fillBusy=true;
- target.evaluateJavascript(start,ignored->readFillResult(target,token,0));}catch(Exception e){fillBusy=false;message("Could not run autofill");}}).show();}
- private boolean checking=false;
- private void checkDropdown(){
- if(!ready||web==null||!official(web.getUrl())){message("Open the official booking details first");return;}
- if(fillBusy||checking){message("A check or fill is already running");return;}
- final WebView target=web;final String url=target.getUrl();
- try(InputStream in=getAssets().open("dropdown-check.js");ByteArrayOutputStream out=new ByteArrayOutputStream()){
- byte[] buf=new byte[4096];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);
- String script=new String(out.toByteArray(),StandardCharsets.UTF_8);
- checking=true;message("Now tap Gender or Photo ID Proof on the website and leave the menu open.");
- target.postDelayed(()->sampleDropdown(target,url,script,0,null),1000);
- }catch(Exception e){checking=false;message("Could not start dropdown check");}
+ private void closeBrowser(){
+  ready=false;fillBusy=false;requestId=null;canGoBack=false;
+  if(port!=null){WebExtension.Port old=port;port=null;old.disconnect();}
+  if(web!=null){web.releaseSession();web=null;}
+  if(session!=null){session.close();session=null;}
  }
- private void sampleDropdown(WebView target,String url,String script,int attempt,JSONObject last){
- if(target!=web||!ready||!official(target.getUrl())||!url.equals(target.getUrl())||isDestroyed()){checking=false;return;}
- target.evaluateJavascript(script,result->{
- if(target!=web||!ready||!url.equals(target.getUrl())||isDestroyed()){checking=false;return;}
- JSONObject sample=last;
- try{sample=new JSONObject(result);}catch(Exception ignored){}
- if(sample!=null&&(sample.optInt("options")>0||sample.optInt("roleMenus")>0||sample.has("error"))){checking=false;showDropdownCheck(sample);return;}
- if(attempt>=24){checking=false;if(sample!=null)showDropdownCheck(sample);else message("No diagnostic result. Select manually.");return;}
- final JSONObject next=sample;target.postDelayed(()->sampleDropdown(target,url,script,attempt+1,next),350);
- });
+ private void showBrowser(){
+  closeBrowser();browser=true;layout();
+  LinearLayout tools=new LinearLayout(this);
+  tools.addView(button("Profiles",()->showProfiles()),new LinearLayout.LayoutParams(0,-2,1));
+  tools.addView(button("Back",()->{if(session!=null&&canGoBack)session.goBack();}),new LinearLayout.LayoutParams(0,-2,1));
+  tools.addView(button("Reload",()->{if(session!=null)session.reload();}),new LinearLayout.LayoutParams(0,-2,1));
+  root.addView(tools);address=text("Firefox engine • Loading",12);root.addView(address);
+  web=new GeckoView(this);root.addView(web,new LinearLayout.LayoutParams(-1,0,1));
+  fillButton=button("AUTO FILL",()->fill());fillButton.setEnabled(false);
+  fillButton.setBackgroundTintList(android.content.res.ColorStateList.valueOf(ACCENT));fillButton.setTextColor(Color.WHITE);root.addView(fillButton);
+  root.addView(button("Saved dropdown choices",()->showChoices()));
+  root.addView(text("Firefox Edition • Fill only where the portal permits. Review and submit manually.",12));
+  try{
+   if(runtime==null)runtime=GeckoRuntime.create(getApplicationContext());
+   GeckoSession s=new GeckoSession();session=s;currentUrl=HOME;
+   s.setContentDelegate(new GeckoSession.ContentDelegate(){});
+   s.setNavigationDelegate(new GeckoSession.NavigationDelegate(){
+    @Override public GeckoResult<AllowOrDeny> onLoadRequest(GeckoSession source,LoadRequest req){
+     if(official(req.uri)&&req.target!=GeckoSession.NavigationDelegate.TARGET_WINDOW_NEW)return GeckoResult.fromValue(AllowOrDeny.ALLOW);
+     message("External or new-window navigation blocked. Use the official browser directly if required.");
+     return GeckoResult.fromValue(AllowOrDeny.DENY);
+    }
+    @Override public void onLocationChange(GeckoSession source,String url,List<GeckoSession.PermissionDelegate.ContentPermission> perms,Boolean gesture){
+     if(source!=session)return;currentUrl=url;address.setText("Firefox 0.12 • "+(official(url)?Uri.parse(url).getHost():"Page unavailable"));
+    }
+    @Override public void onCanGoBack(GeckoSession source,boolean value){if(source==session)canGoBack=value;}
+   });
+   s.open(runtime);web.setSession(s);
+   runtime.getWebExtensionController().ensureBuiltIn("resource://android/assets/quickfill/","quickfill-firefox@example.invalid").accept(ext->{
+    if(session!=s||isDestroyed())return;
+    s.getWebExtensionController().setMessageDelegate(ext,new WebExtension.MessageDelegate(){
+     @Override public void onConnect(WebExtension.Port candidate){
+      if(session!=s||candidate.sender.session!=s||!candidate.sender.isTopLevel()||!official(candidate.sender.url)){candidate.disconnect();return;}
+      if(port!=null&&port!=candidate)port.disconnect();
+      port=candidate;ready=true;fillButton.setEnabled(true);
+      candidate.setDelegate(new WebExtension.PortDelegate(){
+       @Override public void onPortMessage(Object message,WebExtension.Port sender){
+        if(sender!=port||session!=s||!official(currentUrl)||!(message instanceof JSONObject))return;
+        JSONObject result=(JSONObject)message;
+        if(requestId==null||!requestId.equals(result.optString("id")))return;
+        fillBusy=false;requestId=null;fillButton.setEnabled(true);
+        JSONObject r=result.optJSONObject("result");
+        if(r==null){message("No confirmed fill result. Review the form.");return;}
+        new AlertDialog.Builder(MainActivity.this).setTitle(r.has("error")?"Unable to fill":"Autofill result").setMessage(r.has("error")?r.optString("error"):r.optString("form","Booking")+": "+r.optInt("filled")+" updated, "+r.optInt("already")+" already matched.\n\n"+r.optString("notice")).setPositiveButton("OK",null).show();
+       }
+       @Override public void onDisconnect(WebExtension.Port sender){
+        if(sender==port){port=null;ready=false;fillBusy=false;requestId=null;if(fillButton!=null)fillButton.setEnabled(false);}
+       }
+      });
+     }
+    },"quickfill");
+    s.loadUri(HOME);
+   },error->{if(session==s){message("Firefox extension could not start. Manual browsing is available.");s.loadUri(HOME);}});
+  }catch(Exception e){message("Firefox engine could not start on this device.");}
  }
- private void showDropdownCheck(JSONObject sample){
- StringBuilder s=new StringBuilder();
- if(sample.has("error"))s.append(sample.optString("error"));
- else{
- s.append("Visible menus: ").append(sample.optInt("menus")).append("\nVisible options: ").append(sample.optInt("options")).append("\nRole menus: ").append(sample.optInt("roleMenus"));
- JSONArray fields=sample.optJSONArray("fields");if(fields!=null)for(int i=0;i<fields.length();i++){JSONObject f=fields.optJSONObject(i);if(f!=null)s.append("\n").append(f.optString("field")).append(" #").append(f.optInt("index")).append(": ").append(f.optInt("local")).append(" local options").append(f.optBoolean("disabled")?" (disabled)":"");}
- s.append("\n\nNo personal values were read. Select the dropdown manually and use AUTO FILL again for ID numbers.");
+ private void showChoices(){
+  StringBuilder b=new StringBuilder();
+  for(int i=0;i<saved.length();i++){JSONObject p=saved.optJSONObject(i);if(p!=null)b.append("Person ").append(i+1).append(": ").append(p.optString("gender")).append(" / ").append(p.optString("idType")).append("\n");}
+  new AlertDialog.Builder(this).setTitle("Saved choices").setMessage(b.toString()).setPositiveButton("OK",null).show();
  }
- new AlertDialog.Builder(this).setTitle("QuickFill 0.11 dropdown check").setMessage(s.toString()).setPositiveButton("OK",null).show();
+ private void fill(){
+  if(!ready||port==null||fillBusy||!official(currentUrl)){message("Open the official booking form and wait for the extension.");return;}
+  final WebExtension.Port target=port;
+  CheckBox allowMenus=new CheckBox(this);allowMenus.setText("Try normal dropdown selection only if permitted by this booking service");
+  new AlertDialog.Builder(this).setTitle("Fill saved details?").setMessage("Use "+saved.length()+" saved profile(s) in order. Only supported fields will be filled. If a menu refuses a programmatic selection, choose it yourself. OTP, CAPTCHA and booking submission remain manual.").setView(allowMenus).setNegativeButton("Cancel",null).setPositiveButton("Fill",(d,w)->{
+   if(port!=target||!ready||fillBusy||!official(currentUrl))return;
+   try{
+    final String id=UUID.randomUUID().toString();requestId=id;fillBusy=true;fillButton.setEnabled(false);
+    JSONObject data=new JSONObject().put("profiles",saved).put("general",general).put("replaceGeneral",false).put("manualDropdowns",!allowMenus.isChecked());
+    target.postMessage(new JSONObject().put("type","fill").put("id",id).put("data",data));
+    new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{
+     if(id.equals(requestId)){requestId=null;fillBusy=false;if(fillButton!=null)fillButton.setEnabled(ready);message("No confirmed fill result. Review fields manually.");}
+    },60000);
+   }catch(Exception e){requestId=null;fillBusy=false;fillButton.setEnabled(ready);message("Could not fill.");}
+  }).show();
  }
- private boolean fillBusy=false;
- private void readFillResult(WebView target,String token,int attempt){
- if(target!=web||!ready||!official(target.getUrl())||isDestroyed()){fillBusy=false;return;}
- String key=JSONObject.quote(token);
- target.evaluateJavascript("(function(){const r=window["+key+"];if(r)delete window["+key+"];return r||null})()",result->{
- if(target!=web||isDestroyed()){fillBusy=false;return;}
- if("null".equals(result)&&attempt<600){target.postDelayed(()->readFillResult(target,token,attempt+1),100);return;}
- fillBusy=false;
- try{JSONObject r=new JSONObject(result);new AlertDialog.Builder(this).setTitle(r.has("error")?"Unable to fill":"Autofill result").setMessage(r.has("error")?r.getString("error"):r.optString("form","Booking")+": "+r.optInt("filled")+" updated, "+r.optInt("already")+" already matched.\n\n"+r.optString("notice")).setPositiveButton("OK",null).show();}
- catch(Exception e){message("Review the form. No confirmed fill result.");}
- });
- }
- @Override public void onBackPressed(){if(browser&&web!=null&&web.canGoBack())web.goBack();else if(browser)showProfiles();else super.onBackPressed();}
- @Override protected void onDestroy(){if(web!=null)web.destroy();super.onDestroy();}
+ @Override public void onBackPressed(){if(browser&&session!=null&&canGoBack)session.goBack();else if(browser)showProfiles();else super.onBackPressed();}
+ @Override protected void onDestroy(){closeBrowser();super.onDestroy();}
 }

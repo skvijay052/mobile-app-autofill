@@ -23,7 +23,7 @@
  }
  if(!candidates.length){
  const counts=Object.fromEntries([...Object.values(darshan),...Object.values(seva),...Object.values(generalSpecs)].map(spec=>[spec[0],find(doc,spec).length]));
- return {error:'QuickFill 0.11: supported form not found. Open the booking details page. Detected visible fields: '+(Object.entries(counts).filter(([k,v])=>v>0).map(([k,v])=>k+'='+v).join(', ')||'none')};
+ return {error:'QuickFill Firefox 0.12: supported form not found. Open the booking details page. Detected visible fields: '+(Object.entries(counts).filter(([k,v])=>v>0).map(([k,v])=>k+'='+v).join(', ')||'none')};
  }
  if(candidates.length>1)return {error:'Multiple booking forms are visible. Open a single booking details form and try again.'};
  const {scope,specs,kind}=candidates[0],matches=(root,k)=>find(root,specs[k]);

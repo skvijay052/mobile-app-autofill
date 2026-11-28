@@ -33,3 +33,6 @@ The Android app now uses guided manual selection for Gender and Photo ID Proof, 
 
 ## Limitations
 Authenticated live TTD form selectors and WebView login/payment have not been verified. Custom dropdowns may require manual input. Do not attempt to circumvent restrictions. This is a prototype, not audited production software. Compared with the previous Kotlin app, the package ID changes and previous saved data is not migrated; system-wide autofill and general address/email fields are not included in this safer version. Uninstall the old app if no longer needed.
+
+## Firefox Edition v0.12 (experimental branch)
+Uses Mozilla GeckoView 161 and a first-party bundled WebExtension with native messaging scoped to the active top-level official TTD session. No third-party extension code is included. Same profile editor and encrypted local storage design; separate application ID means re-enter profiles once. User must affirmatively enable ordinary dropdown selection only where allowed. If not permitted or a menu rejects the interaction, leave it manual. No queue, OTP, CAPTCHA, booking confirmation or payment automation. Build on firefox-edition with JDK17, Gradle 8.11.1, SDK36. Chrome fixture regression is not a GeckoView runtime test; authenticated portal behavior and device install remain unverified.
