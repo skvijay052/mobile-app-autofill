@@ -1,4 +1,4 @@
-(function fillPilgrims(data, doc=document, loc=location, topLevel=window.top===window.self) {
+(async function fillPilgrims(data, doc=document, loc=location, topLevel=window.top===window.self) {
  if(!topLevel||loc.protocol!=='https:'||(loc.port&&loc.port!=='443')||!['ttdevasthanams.ap.gov.in','tirupatibalaji.ap.gov.in'].includes(loc.hostname))return {error:'Open the official TTD booking form first.'};
  const profiles=Array.isArray(data)?data:data?.profiles;
  const general=Array.isArray(data)?{}:(data?.general||{});
@@ -71,6 +71,44 @@
    if(e.isConnected&&e.value===v)filled++;
    else notes.push(label+' was reset or replaced by the website. Check the visible field.');
  }
+ // TTD renders these as read-only inputs with an option menu inside each field wrapper.
+ const pause=()=>new Promise(resolve=>setTimeout(resolve,50));
+ async function waitFor(check){
+   for(let attempt=0;attempt<16;attempt++){
+     if(check())return true;
+     await pause();
+   }
+   return check();
+ }
+ async function selectSaved(input,saved,label,canonical){
+   if(!saved){notes.push(label+' has no saved choice.');return;}
+   const same=value=>canonical(value)===canonical(saved);
+   if(input.value){
+     if(same(input.value))already++;
+     else notes.push(label+' already has a different selection.');
+     return;
+   }
+   if(!await waitFor(()=>input.isConnected&&!input.disabled&&visible(input))){
+     notes.push(label+' is unavailable on the website.');return;
+   }
+   const wrapper=input.parentElement;
+   if(!input.readOnly||wrapper.querySelectorAll('input').length!==1){
+     notes.push(label+' has an unfamiliar menu. Choose it on the website.');return;
+   }
+   function options(){
+     return Array.from(wrapper.querySelectorAll('li,div,span,[role="option"]')).filter(el=>
+       visible(el)&&!el.children.length&&!el.closest('label,button,a,[aria-disabled="true"],[disabled]')&&same(el.textContent));
+   }
+   if(!options().length)input.click();
+   await waitFor(()=>options().length>0);
+   const choices=options();
+   if(choices.length!==1||!input.isConnected||input.disabled||input.value){
+     notes.push(label+' could not identify one available '+saved+' option. Check its menu.');return;
+   }
+   choices[0].click();
+   if(await waitFor(()=>input.isConnected&&same(input.value)))filled++;
+   else notes.push(label+' did not confirm the saved choice. Check its menu.');
+ }
  if(kind==='Seva'){
  for(const [k,spec] of Object.entries(generalSpecs)){
  const e=find(scope,spec)[0],v=String(general[k]||'').trim();
@@ -86,12 +124,11 @@
  const n=String(p.name||'').trim(),a=String(p.age||'').trim();
  if(!n||!/^\d{1,3}$/.test(a)||Number(a)>120||(r.name.value&&norm(r.name.value)!==norm(n))||(r.age.value&&Number(r.age.value)!==Number(a))){skipped+=5;notes.push(prefix+'name or age conflicts with saved profile. Review manually.');continue;}
  for(const [k,v] of [['name',n],['age',a]]){writeField(r[k],v,prefix+specs[k][1]);}
- for(const [k,label] of [['gender','Gender'],['idType','Photo ID Proof']]){
- skipped++;if(!r[k].value)notes.push(prefix+'select '+label+' manually.');
- else if(p[k]&&(k==='idType'?idType(r[k].value)!==idType(p[k]):norm(r[k].value)!==norm(p[k])))notes.push(prefix+'review '+label+'; differs from saved choice.');
- }
+ await selectSaved(r.gender,p.gender,prefix+'Gender',norm);
+ await selectSaved(r.idType,p.idType,prefix+'Photo ID Proof',idType);
  const id=String(p.idNumber||'').trim();
  if(!id){skipped++;continue;}
+ if(r.idType.value&&idType(r.idType.value)===idType(p.idType))await waitFor(()=>r.idNumber.isConnected&&!r.idNumber.disabled&&!r.idNumber.readOnly);
  if(r.idNumber.disabled||r.idNumber.readOnly||!r.idType.value){skipped++;notes.push(prefix+'select Photo ID Proof, then tap AUTO FILL again.');continue;}
  if(!p.idType||idType(r.idType.value)!==idType(p.idType)){skipped++;notes.push(prefix+'ID proof type differs. Enter ID manually.');continue;}
  if(!r.name.isConnected||!r.age.isConnected||norm(r.name.value)!==norm(n)||!r.age.value||Number(r.age.value)!==Number(a)){skipped++;notes.push(prefix+'review name and age before filling ID.');continue;}

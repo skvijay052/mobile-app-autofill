@@ -8,7 +8,7 @@
   const source = await (await fetch('../app/src/main/assets/fill.js')).text();
   const fill = (0, eval)(source);
   const data = {
-    profiles: [{name:'Demo Pilgrim',age:'32',idType:'Passport',idNumber:'TEST123'}],
+    profiles: [{name:'Demo Pilgrim',age:'32',gender:'Female',idType:'Passport',idNumber:'TEST123'}],
     general: {gothram:'Demo',email:'demo@example.org',city:'Demo City',state:'Demo State',country:'India',pincode:'517501'}
   };
   const run = () => fill(data, document, new URL('https://ttdevasthanams.ap.gov.in/'), true);
@@ -16,20 +16,35 @@
   function check(condition, message) { if (!condition) throw Error(message); }
   // Model a controlled field that accepts edits only while it has focus.
   document.addEventListener('input', e => { if (document.activeElement !== e.target) e.target.value=''; });
-  const first = run();
-  check(first.filled === 8, 'expected eight first-pass edits: '+JSON.stringify(first));
+  function menu(name,items,next){
+    const el=field(name);
+    el.onclick=()=>setTimeout(()=>{
+      const list=document.createElement('div');el.parentElement.append(list);
+      for(const value of items){
+        const item=document.createElement('div');item.textContent=value;list.append(item);
+        item.onclick=()=>{el.value=value;list.remove();field(next).disabled=false;};
+      }
+    },25);
+  }
+  menu('gender',['Male','Female'],'idType');
+  menu('idType',['Aadhaar Card','Passport'],'idNumber');
+  const first = await run();
+  check(first.filled === 11, 'expected eleven first-pass edits: '+JSON.stringify(first));
   check(document.getElementsByName('name')[1].value === '', 'second person changed');
-  check(field('idNumber').value === '', 'disabled ID changed');
-  check(run().already === 8, 'repeat did not count matching fields');
+  check(field('gender').value==='Female' && field('idType').value==='Passport' && field('idNumber').value==='TEST123','dropdown chain failed');
+  check((await run()).already === 11, 'repeat did not count matching fields');
   field('pilgrimCity').value='Existing City';
-  check(run().filled === 0 && field('pilgrimCity').value==='Existing City','existing value overwritten');
+  check((await run()).filled === 0 && field('pilgrimCity').value==='Existing City','existing value overwritten');
   data.replaceGeneral=true;
-  check(run().filled===1 && field('pilgrimCity').value==='Demo City','explicit replacement failed');
+  check((await run()).filled===1 && field('pilgrimCity').value==='Demo City','explicit replacement failed');
+  field('idType').value='Aadhaar Card';
+  field('idNumber').value='';
+  check((await run()).filled===0 && field('idNumber').value==='', 'different proof overwritten');
   field('idType').value='Passport';
   field('idNumber').disabled=false;
-  check(run().filled===1 && field('idNumber').value==='TEST123','proof retry failed');
+  check((await run()).filled===1 && field('idNumber').value==='TEST123','proof retry failed');
   document.body.append(document.querySelector('main').cloneNode(true));
-  check(!!run().error,'ambiguous forms accepted');
+  check(!!(await run()).error,'ambiguous forms accepted');
   document.querySelector('output').textContent='PASS';
 })().catch(e => document.querySelector('output').textContent=e.message);
 </script>
