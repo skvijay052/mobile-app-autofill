@@ -38,12 +38,38 @@
  if(new Set(rows.flatMap(r=>Object.values(r))).size!==rows.length*keys.length||keys.some(k=>matches(scope,k).length!==rows.length))return {error:'Ambiguous pilgrim rows. No details were filled.'};
  const idType=s=>{const n=norm(s);return ['aadhaar','aadhaar card','aadhar','aadhar card'].includes(n)?'aadhaar':n;};
  let filled=0,skipped=0;const notes=[];
- function setEmpty(e,v){
- if(!v||!visible(e)||e.disabled||e.readOnly||e.value||!['text','number','tel','email'].includes(e.type))return false;
- if(e.maxLength>=0&&v.length>e.maxLength)return false;
- const setter=Object.getOwnPropertyDescriptor(doc.defaultView.HTMLInputElement.prototype,'value')?.set;
- if(!setter)return false;setter.call(e,v);if(e.value!==v)return false;
- e.dispatchEvent(new doc.defaultView.Event('input',{bubbles:true}));e.dispatchEvent(new doc.defaultView.Event('change',{bubbles:true}));return e.isConnected&&e.value===v;
+ let already=0;
+ function writeField(e,v,label,replace=false){
+   if(!e||!visible(e)){notes.push(label+' moved or disappeared. Tap Auto Fill again.');return;}
+   if(e.value===v){already++;return;}
+   if(e.disabled||e.readOnly||!['text','number','tel','email'].includes(e.type)){
+     notes.push(label+' is locked by the website.');return;
+   }
+   if(e.value.trim()&&!replace){notes.push(label+' already contains a different value.');return;}
+   if(e.maxLength>=0&&v.length>e.maxLength){notes.push(label+' exceeds the website length limit.');return;}
+   const original=e.value;
+   e.focus({preventScroll:true});
+   if(!e.isConnected||doc.activeElement!==e||e.value!==original||e.disabled||e.readOnly){
+     notes.push(label+' changed before editing. Review it on the form.');return;
+   }
+   // A browser edit produces the normal input event for controlled components.
+   if(typeof doc.execCommand==='function'){
+     e.select();
+     doc.execCommand('insertText',false,v);
+   }
+   if(e.isConnected&&e.value===original){
+     const setter=Object.getOwnPropertyDescriptor(doc.defaultView.HTMLInputElement.prototype,'value')?.set;
+     if(setter){
+       setter.call(e,v);
+       e.dispatchEvent(new doc.defaultView.Event('input',{bubbles:true}));
+     }
+   }
+   if(e.isConnected&&e.value===v){
+     e.dispatchEvent(new doc.defaultView.Event('change',{bubbles:true}));
+   }
+   if(doc.activeElement===e)e.blur();
+   if(e.isConnected&&e.value===v)filled++;
+   else notes.push(label+' was reset or replaced by the website. Check the visible field.');
  }
  if(kind==='Seva'){
  for(const [k,spec] of Object.entries(generalSpecs)){
@@ -51,15 +77,15 @@
  if(!v){skipped++;notes.push('General Details: enter '+spec[1]+' manually.');continue;}
  if(k==='pincode'&&!/^\d{6}$/.test(v)){skipped++;notes.push('General Details: review six-digit Pincode.');continue;}
  if(k==='email'&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)){skipped++;notes.push('General Details: review Email Address.');continue;}
- if(setEmpty(e,v))filled++;else{skipped++;if(e.value!==v)notes.push('General Details: review '+spec[1]+'.');}
+ writeField(e,v,spec[1],data.replaceGeneral===true);
  }
  }
- if(rows.length>profiles.length)notes.push('Enter details manually for Gruhastha rows '+(profiles.length+1)+' through '+rows.length+'.');
+ if(rows.length>profiles.length)notes.push('Complete the remaining '+(rows.length-profiles.length)+' Gruhastha row(s) manually.');
  for(let i=0;i<profiles.length;i++){
  const r=rows[i],p=profiles[i]||{},prefix=(kind==='Seva'?'Gruhastha ':'Pilgrim ')+(i+1)+': ';
  const n=String(p.name||'').trim(),a=String(p.age||'').trim();
  if(!n||!/^\d{1,3}$/.test(a)||Number(a)>120||(r.name.value&&norm(r.name.value)!==norm(n))||(r.age.value&&Number(r.age.value)!==Number(a))){skipped+=5;notes.push(prefix+'name or age conflicts with saved profile. Review manually.');continue;}
- for(const [k,v] of [['name',n],['age',a]]){if(setEmpty(r[k],v))filled++;else skipped++;}
+ for(const [k,v] of [['name',n],['age',a]]){writeField(r[k],v,prefix+specs[k][1]);}
  for(const [k,label] of [['gender','Gender'],['idType','Photo ID Proof']]){
  skipped++;if(!r[k].value)notes.push(prefix+'select '+label+' manually.');
  else if(p[k]&&(k==='idType'?idType(r[k].value)!==idType(p[k]):norm(r[k].value)!==norm(p[k])))notes.push(prefix+'review '+label+'; differs from saved choice.');
@@ -69,7 +95,7 @@
  if(r.idNumber.disabled||r.idNumber.readOnly||!r.idType.value){skipped++;notes.push(prefix+'select Photo ID Proof, then tap AUTO FILL again.');continue;}
  if(!p.idType||idType(r.idType.value)!==idType(p.idType)){skipped++;notes.push(prefix+'ID proof type differs. Enter ID manually.');continue;}
  if(!r.name.isConnected||!r.age.isConnected||norm(r.name.value)!==norm(n)||!r.age.value||Number(r.age.value)!==Number(a)){skipped++;notes.push(prefix+'review name and age before filling ID.');continue;}
- if(setEmpty(r.idNumber,id))filled++;else skipped++;
+ writeField(r.idNumber,id,prefix+'Photo ID Number');
  }
- return {form:kind,filled,skipped,notice:notes.length?notes.join('\n'):'Review all fields. Existing values are not overwritten. Fill remaining fields manually.'};
+ return {form:kind,filled,already,skipped,notice:notes.length?notes.join('\n'):'Review all fields. Existing values are not overwritten. Fill remaining fields manually.'};
 })

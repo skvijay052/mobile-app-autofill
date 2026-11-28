@@ -22,6 +22,15 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.9
+      - name: Test Seva autofill in Chrome
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:8765/tests/seva.html >/dev/null
+          google-chrome --headless --no-sandbox --disable-gpu --virtual-time-budget=5000 --dump-dom http://127.0.0.1:8765/tests/seva.html > "$RUNNER_TEMP/seva-result.html"
+          grep -o '<output id="result">[^<]*</output>' "$RUNNER_TEMP/seva-result.html"
+          grep -q '<output id="result">PASS</output>' "$RUNNER_TEMP/seva-result.html"
       - name: Build debug APK
         run: gradle assembleDebug
       - name: Upload APK

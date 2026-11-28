@@ -1,0 +1,35 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Seva form regression</title>
+<main><div><div><div><div><div><div><input label="Gothram" type="text" name="pilgrimGothram"></div></div><div><div><input label="Email Address" type="email" name="pilgrimEmail"></div></div><div><div><input label="City" type="text" name="pilgrimCity"></div></div><div><div><input label="State" type="text" name="pilgrimState"></div></div><div><div><input label="Country" type="text" name="pilgrimCountry"></div></div><div><div><input label="Pincode" maxlength="6" type="tel" name="pilgrimPincode"></div></div></div><div><div><div><div><input label="Name" type="text" name="name"></div><div><input label="Age" maxlength="3" type="tel" name="age"></div><div><input label="Gender" readonly type="text" name="gender"></div><div><input label="Photo ID Proof" readonly disabled type="text" name="idType"></div><div><input label="Photo ID Number" disabled type="text" name="idNumber"></div></div></div><div><div><div><input label="Name" type="text" name="name"></div><div><input label="Age" maxlength="3" type="tel" name="age"></div><div><input label="Gender" readonly type="text" name="gender"></div><div><input label="Photo ID Proof" readonly disabled type="text" name="idType"></div><div><input label="Photo ID Number" disabled type="text" name="idNumber"></div></div></div></div></div></div></div></main>
+<output id="result">pending</output>
+<script>
+(async () => {
+  const source = await (await fetch('../app/src/main/assets/fill.js')).text();
+  const fill = (0, eval)(source);
+  const data = {
+    profiles: [{name:'Demo Pilgrim',age:'32',idType:'Passport',idNumber:'TEST123'}],
+    general: {gothram:'Demo',email:'demo@example.org',city:'Demo City',state:'Demo State',country:'India',pincode:'517501'}
+  };
+  const run = () => fill(data, document, new URL('https://ttdevasthanams.ap.gov.in/'), true);
+  const field = name => document.getElementsByName(name)[0];
+  function check(condition, message) { if (!condition) throw Error(message); }
+  // Model a controlled field that accepts edits only while it has focus.
+  document.addEventListener('input', e => { if (document.activeElement !== e.target) e.target.value=''; });
+  const first = run();
+  check(first.filled === 8, 'expected eight first-pass edits: '+JSON.stringify(first));
+  check(document.getElementsByName('name')[1].value === '', 'second person changed');
+  check(field('idNumber').value === '', 'disabled ID changed');
+  check(run().already === 8, 'repeat did not count matching fields');
+  field('pilgrimCity').value='Existing City';
+  check(run().filled === 0 && field('pilgrimCity').value==='Existing City','existing value overwritten');
+  data.replaceGeneral=true;
+  check(run().filled===1 && field('pilgrimCity').value==='Demo City','explicit replacement failed');
+  field('idType').value='Passport';
+  field('idNumber').disabled=false;
+  check(run().filled===1 && field('idNumber').value==='TEST123','proof retry failed');
+  document.body.append(document.querySelector('main').cloneNode(true));
+  check(!!run().error,'ambiguous forms accepted');
+  document.querySelector('output').textContent='PASS';
+})().catch(e => document.querySelector('output').textContent=e.message);
+</script>
