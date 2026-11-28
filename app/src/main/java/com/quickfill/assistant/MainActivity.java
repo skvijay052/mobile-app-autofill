@@ -35,7 +35,7 @@ public class MainActivity extends Activity {
  JSONObject json()throws Exception{String n=name.getText().toString().trim(),a=age.getText().toString().trim();String g=gender.getSelectedItem().toString(),t=idType.getSelectedItem().toString(),i=id.getText().toString().trim();if(n.isEmpty()||a.isEmpty()||Integer.parseInt(a)<0||Integer.parseInt(a)>120||g.equals("Select"))throw new IllegalArgumentException();if(!i.isEmpty()&&t.equals("Select"))throw new IllegalArgumentException();return new JSONObject().put("name",n).put("age",a).put("gender",g).put("idType",t.equals("Select")?"":t).put("idNumber",i);}
  }
  private void add(JSONObject o){rows.add(new Profile(o));}
- private void showProfiles(){if(web!=null){web.destroy();web=null;}browser=false;ready=false;layout();root.addView(text("QuickFill 0.5",30));root.addView(text("Unofficial booking assistant • saved details stay on this device",14));ScrollView scroll=new ScrollView(this);LinearLayout content=column();scroll.addView(content);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));generalInputs.clear();content.addView(text("General Details (for Seva bookings)",20));content.addView(text("Optional when saving for Darshan; required on the shown Seva form.",13));
+ private void showProfiles(){if(web!=null){web.destroy();web=null;}browser=false;ready=false;layout();root.addView(text("QuickFill 0.6",30));root.addView(text("Unofficial booking assistant • saved details stay on this device",14));ScrollView scroll=new ScrollView(this);LinearLayout content=column();scroll.addView(content);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));generalInputs.clear();content.addView(text("General Details (for Seva bookings)",20));content.addView(text("Optional when saving for Darshan; required on the shown Seva form.",13));
  generalInputs.put("gothram",field(content,"Gothram",general.optString("gothram"),InputType.TYPE_CLASS_TEXT));
  generalInputs.put("email",field(content,"Email Address",general.optString("email"),InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS));
  generalInputs.put("city",field(content,"City",general.optString("city"),InputType.TYPE_CLASS_TEXT));
@@ -62,7 +62,7 @@ public class MainActivity extends Activity {
  if(target!=web||isDestroyed()){fillBusy=false;return;}
  if("null".equals(result)&&attempt<600){target.postDelayed(()->readFillResult(target,token,attempt+1),100);return;}
  fillBusy=false;
- try{JSONObject r=new JSONObject(result);new AlertDialog.Builder(this).setTitle(r.has("error")?"Unable to fill":"Autofill result").setMessage(r.has("error")?r.getString("error"):r.optString("form","Booking")+": "+r.optInt("filled")+" updated, "+r.optInt("already")+" already matched.\\n\\n"+r.optString("notice")).setPositiveButton("OK",null).show();}
+ try{JSONObject r=new JSONObject(result);new AlertDialog.Builder(this).setTitle(r.has("error")?"Unable to fill":"Autofill result").setMessage(r.has("error")?r.getString("error"):r.optString("form","Booking")+": "+r.optInt("filled")+" updated, "+r.optInt("already")+" already matched.\n\n"+r.optString("notice")).setPositiveButton("OK",null).show();}
  catch(Exception e){message("Review the form. No confirmed fill result.");}
  });
  }

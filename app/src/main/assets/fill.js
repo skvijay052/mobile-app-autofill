@@ -95,17 +95,48 @@
    if(!input.readOnly||wrapper.querySelectorAll('input').length!==1){
      notes.push(label+' has an unfamiliar menu. Choose it on the website.');return;
    }
-   function options(){
-     return Array.from(wrapper.querySelectorAll('li,div,span,[role="option"]')).filter(el=>
-       visible(el)&&!el.children.length&&!el.closest('label,button,a,[aria-disabled="true"],[disabled]')&&same(el.textContent));
+   const popups=()=>Array.from(doc.querySelectorAll('[role="listbox"],[role="menu"]')).filter(visible);
+   const previouslyVisible=new Set(popups());
+   function choices(){
+     const linked=(input.getAttribute('aria-controls')||input.getAttribute('aria-owns')||'')
+       .split(/\s+/).map(id=>id&&doc.getElementById(id)).filter(el=>el&&visible(el));
+     const opened=popups().filter(el=>!previouslyVisible.has(el));
+     const roots=[wrapper,...linked];
+     if(!linked.length&&opened.length===1)roots.push(opened[0]);
+     const hits=new Set();
+     for(const root of roots){
+       for(const el of root.querySelectorAll('*')){
+         if(!visible(el)||!same(el.getAttribute('aria-label')||el.textContent))continue;
+         if(el.closest('a,button[type="submit"],[disabled],[aria-disabled="true"]'))continue;
+         if(el.closest('button')?.type==='submit'&&el.closest('form'))continue;
+         if(el.matches('input,img,svg')||el.contains(input))continue;
+         const item=el.closest('[role="option"],[role="menuitem"],li,button');
+         hits.add(item&&root.contains(item)?item:el);
+       }
+     }
+     return [...hits].filter(el=>![...hits].some(other=>other!==el&&el.contains(other)));
    }
-   if(!options().length)input.click();
-   await waitFor(()=>options().length>0);
-   const choices=options();
-   if(choices.length!==1||!input.isConnected||input.disabled||input.value){
-     notes.push(label+' could not identify one available '+saved+' option. Check its menu.');return;
+   function press(el){
+     const init={bubbles:true,cancelable:true,view:doc.defaultView,button:0};
+     el.dispatchEvent(new doc.defaultView.MouseEvent('mousedown',init));
+     if(!el.isConnected||same(input.value))return;
+     el.dispatchEvent(new doc.defaultView.MouseEvent('mouseup',init));
+     if(el.isConnected&&!same(input.value))el.click();
    }
-   choices[0].click();
+   if(!choices().length){
+     input.focus({preventScroll:true});
+     if(!choices().length)press(input);
+     await waitFor(()=>choices().length>0);
+   }
+   if(!choices().length){
+     const icons=Array.from(wrapper.querySelectorAll('img[alt="dropdown icon"]')).filter(visible);
+     if(icons.length===1){press(icons[0]);await waitFor(()=>choices().length>0);}
+   }
+   const matches=choices();
+   if(matches.length!==1||!input.isConnected||input.disabled||input.value){
+     notes.push(label+(matches.length>1?' has multiple matching options.':' did not expose a matching option for '+saved+'.')+' Open this dropdown and check the listed choices.');return;
+   }
+   press(matches[0]);
    if(await waitFor(()=>input.isConnected&&same(input.value)))filled++;
    else notes.push(label+' did not confirm the saved choice. Check its menu.');
  }

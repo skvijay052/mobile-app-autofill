@@ -8,7 +8,7 @@
   const source = await (await fetch('../app/src/main/assets/fill.js')).text();
   const fill = (0, eval)(source);
   const data = {
-    profiles: [{name:'Demo Pilgrim',age:'32',gender:'Female',idType:'Passport',idNumber:'TEST123'}],
+    profiles: [{name:'Demo Pilgrim',age:'32',gender:'Male',idType:'Aadhaar',idNumber:'TEST123'}],
     general: {gothram:'Demo',email:'demo@example.org',city:'Demo City',state:'Demo State',country:'India',pincode:'517501'}
   };
   const run = () => fill(data, document, new URL('https://ttdevasthanams.ap.gov.in/'), true);
@@ -18,29 +18,37 @@
   document.addEventListener('input', e => { if (document.activeElement !== e.target) e.target.value=''; });
   function menu(name,items,next){
     const el=field(name);
-    el.onclick=()=>setTimeout(()=>{
-      const list=document.createElement('div');el.parentElement.append(list);
+    const icon=document.createElement('img');
+    icon.alt='dropdown icon';icon.style.cssText='display:block;width:16px;height:16px';
+    el.parentElement.append(icon);
+    const trigger=name==='gender'?icon:el;
+    trigger.onmousedown=()=>setTimeout(()=>{
+      const list=document.createElement('div');
+      list.setAttribute('role','listbox');
+      document.body.append(list);
       for(const value of items){
-        const item=document.createElement('div');item.textContent=value;list.append(item);
-        item.onclick=()=>{el.value=value;list.remove();field(next).disabled=false;};
+        const item=document.createElement('button');item.type='button';
+        item.setAttribute('role','option');
+        item.innerHTML='<span>'+value+'</span><i></i>';list.append(item);
+        item.onmousedown=()=>{el.value=value;list.remove();field(next).disabled=false;};
       }
     },25);
   }
   menu('gender',['Male','Female'],'idType');
-  menu('idType',['Aadhaar Card','Passport'],'idNumber');
+  menu('idType',['Aadhar Card','Passport'],'idNumber');
   const first = await run();
   check(first.filled === 11, 'expected eleven first-pass edits: '+JSON.stringify(first));
   check(document.getElementsByName('name')[1].value === '', 'second person changed');
-  check(field('gender').value==='Female' && field('idType').value==='Passport' && field('idNumber').value==='TEST123','dropdown chain failed');
+  check(field('gender').value==='Male' && field('idType').value==='Aadhar Card' && field('idNumber').value==='TEST123','dropdown chain failed');
   check((await run()).already === 11, 'repeat did not count matching fields');
   field('pilgrimCity').value='Existing City';
   check((await run()).filled === 0 && field('pilgrimCity').value==='Existing City','existing value overwritten');
   data.replaceGeneral=true;
   check((await run()).filled===1 && field('pilgrimCity').value==='Demo City','explicit replacement failed');
-  field('idType').value='Aadhaar Card';
+  field('idType').value='Passport';
   field('idNumber').value='';
   check((await run()).filled===0 && field('idNumber').value==='', 'different proof overwritten');
-  field('idType').value='Passport';
+  field('idType').value='Aadhaar Card';
   field('idNumber').disabled=false;
   check((await run()).filled===1 && field('idNumber').value==='TEST123','proof retry failed');
   document.body.append(document.querySelector('main').cloneNode(true));
