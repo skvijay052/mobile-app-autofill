@@ -28,7 +28,7 @@ jobs:
           server=$!
           trap 'kill "$server"' EXIT
           curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:8765/tests/seva.html >/dev/null
-          google-chrome --headless --no-sandbox --disable-gpu --virtual-time-budget=5000 --dump-dom http://127.0.0.1:8765/tests/seva.html > "$RUNNER_TEMP/seva-result.html"
+          google-chrome --headless --no-sandbox --disable-gpu --virtual-time-budget=20000 --dump-dom http://127.0.0.1:8765/tests/seva.html > "$RUNNER_TEMP/seva-result.html"
           grep -o '<output id="result">[^<]*</output>' "$RUNNER_TEMP/seva-result.html"
           grep -q '<output id="result">PASS</output>' "$RUNNER_TEMP/seva-result.html"
       - name: Build debug APK

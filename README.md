@@ -22,5 +22,8 @@ Saved Gender choices: Male, Female, Transgender. Saved Photo ID Proof choices: A
 ## v0.8 — dropdown regression correction
 Prioritize the local TTD dropdown_scroll list, retaining the previous linked/role-menu behavior for compatible layouts. The Chrome regression now exercises both menu structures without weakening its assertions. No live TTD test is claimed.
 
+## v0.9 — nested dropdown diagnosis
+Recognizes single-field nested wrappers, tries normal click without pre-focusing the read-only input, and retains the existing tested menu compatibility path. Diagnostics show menu option counts and selection confirmation. The regression covers legacy, local and nested dropdown layouts. If the actual site does not expose or accept a choice, select manually; no restriction is bypassed.
+
 ## Limitations
 Authenticated live TTD form selectors and WebView login/payment have not been verified. Custom dropdowns may require manual input. Do not attempt to circumvent restrictions. This is a prototype, not audited production software. Compared with the previous Kotlin app, the package ID changes and previous saved data is not migrated; system-wide autofill and general address/email fields are not included in this safer version. Uninstall the old app if no longer needed.

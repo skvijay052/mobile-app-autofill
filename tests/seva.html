@@ -17,18 +17,22 @@
   // Model a controlled field that accepts edits only while it has focus.
   document.addEventListener('input', e => { if (document.activeElement !== e.target) e.target.value=''; });
   const original=document.querySelector('main').cloneNode(true);
-  for(const mode of ['legacy','local']){
+  for(const mode of ['legacy','local','nested']){
   function menu(name,items,next){
     const el=field(name);
     const icon=document.createElement('img');
     icon.alt='dropdown icon';icon.style.cssText='display:block;width:16px;height:16px';
     el.parentElement.append(icon);
     const trigger=name==='gender'?icon:el;
-    if(mode==='local'){
+    if(mode==='local'||mode==='nested'){
+      let host=el.parentElement;
+      if(mode==='nested'){
+        const outer=document.createElement('div');host.before(outer);outer.append(host);host=outer;
+      }
       el.onclick=()=>{
-        if(el.parentElement.querySelector('.dropdown_scroll'))return;
+        if(host.querySelector('.dropdown_scroll'))return;
         const list=document.createElement('div');list.className='dropdown_scroll';
-        const ul=document.createElement('ul');list.append(ul);el.parentElement.append(list);
+        const ul=document.createElement('ul');list.append(ul);host.append(list);
         for(const value of items){
           const item=document.createElement('li');item.textContent=value;ul.append(item);
           item.onclick=()=>{el.value=value;list.remove();field(next).disabled=false;};

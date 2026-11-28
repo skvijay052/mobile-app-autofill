@@ -23,7 +23,7 @@
  }
  if(!candidates.length){
  const counts=Object.fromEntries([...Object.values(darshan),...Object.values(seva),...Object.values(generalSpecs)].map(spec=>[spec[0],find(doc,spec).length]));
- return {error:'QuickFill 0.8: supported form not found. Open the booking details page. Detected visible fields: '+(Object.entries(counts).filter(([k,v])=>v>0).map(([k,v])=>k+'='+v).join(', ')||'none')};
+ return {error:'QuickFill 0.9: supported form not found. Open the booking details page. Detected visible fields: '+(Object.entries(counts).filter(([k,v])=>v>0).map(([k,v])=>k+'='+v).join(', ')||'none')};
  }
  if(candidates.length>1)return {error:'Multiple booking forms are visible. Open a single booking details form and try again.'};
  const {scope,specs,kind}=candidates[0],matches=(root,k)=>find(root,specs[k]);
@@ -94,14 +94,20 @@
    if(!await waitFor(()=>input.isConnected&&!input.disabled&&visible(input))){
      notes.push(label+' is unavailable on the website.');return;
    }
-   const wrapper=input.parentElement;
+   // Find the outermost single-input wrapper without entering another person's row.
+   let wrapper=input.parentElement;
+   while(wrapper.parentElement && wrapper.parentElement!==scope &&
+         wrapper.parentElement.querySelectorAll('input').length===1){
+     wrapper=wrapper.parentElement;
+   }
    if(!input.readOnly||wrapper.querySelectorAll('input').length!==1){
      notes.push(label+' has an unfamiliar menu. Choose it on the website.');return;
    }
    const popups=()=>Array.from(doc.querySelectorAll('[role="listbox"],[role="menu"]')).filter(visible);
    const previouslyVisible=new Set(popups());
+   const localOptions=()=>Array.from(wrapper.querySelectorAll('.dropdown_scroll ul > li')).filter(el=>visible(el)&&!el.closest('[disabled],[aria-disabled="true"]'));
    function choices(){
-     const local=Array.from(wrapper.querySelectorAll('.dropdown_scroll ul > li')).filter(el=>visible(el)&&!el.closest('[disabled],[aria-disabled="true"]'));
+     const local=localOptions();
      if(local.length)return local.filter(el=>same(el.textContent));
      const linked=(input.getAttribute('aria-controls')||input.getAttribute('aria-owns')||'')
        .split(/\s+/).map(id=>id&&doc.getElementById(id)).filter(el=>el&&visible(el));
@@ -128,22 +134,43 @@
      el.dispatchEvent(new doc.defaultView.MouseEvent('mouseup',init));
      if(el.isConnected&&!same(input.value))el.click();
    }
-   if(!choices().length){
-     input.focus({preventScroll:true});
-     if(!choices().length)press(input);
-     await waitFor(()=>choices().length>0);
+   // Try ordinary click first, without focusing or blurring a custom menu.
+   // Stop as soon as the actual menu is visible, even if the desired choice is absent.
+   const menuVisible=()=>localOptions().length>0||choices().length>0;
+   if(!menuVisible()&&input.isConnected&&!input.disabled){
+     input.scrollIntoView({block:'center',inline:'nearest'});
+     input.click();
+     await waitFor(()=>menuVisible()||!input.isConnected||!!input.value);
    }
-   if(!choices().length){
+   if(!menuVisible()&&input.isConnected&&!input.disabled&&!input.value){
      const icons=Array.from(wrapper.querySelectorAll('img[alt="dropdown icon"]')).filter(visible);
-     if(icons.length===1){press(icons[0]);await waitFor(()=>choices().length>0);}
+     if(icons.length===1){
+       icons[0].click();
+       await waitFor(()=>menuVisible()||!input.isConnected||!!input.value);
+     }
+   }
+   // Compatibility with the already-tested mouse-down menu variant.
+   if(!menuVisible()&&input.isConnected&&!input.disabled&&!input.value){
+     press(input);
+     await waitFor(()=>menuVisible()||!input.isConnected||!!input.value);
+   }
+   if(!menuVisible()&&input.isConnected&&!input.disabled&&!input.value){
+     const icons=Array.from(wrapper.querySelectorAll('img[alt="dropdown icon"]')).filter(visible);
+     if(icons.length===1){press(icons[0]);await waitFor(()=>menuVisible()||!input.isConnected||!!input.value);}
    }
    const matches=choices();
    if(matches.length!==1||!input.isConnected||input.disabled||input.value){
-     notes.push(label+(matches.length>1?' has multiple matching options.':' did not expose a matching option for '+saved+'.')+' Open this dropdown and check the listed choices.');return;
+     if(input.value&&same(input.value)){already++;return;}
+     notes.push(label+(matches.length>1?' has multiple matching options.':' menu check: '+localOptions().length+' visible local options, '+matches.length+' matching choices.')+' Select this field manually.');return;
    }
-   press(matches[0]);
-   if(await waitFor(()=>input.isConnected&&same(input.value)))filled++;
-   else notes.push(label+' did not confirm the saved choice. Check its menu.');
+   const choice=matches[0];
+   choice.click();
+   if(!await waitFor(()=>input.isConnected&&same(input.value)) && choice.isConnected && input.isConnected && !input.disabled && !input.value){
+     press(choice);
+     await waitFor(()=>input.isConnected&&same(input.value));
+   }
+   if(input.isConnected&&same(input.value))filled++;
+   else notes.push(label+' menu opened but the choice was not confirmed. Select manually.');
  }
  if(kind==='Seva'){
  for(const [k,spec] of Object.entries(generalSpecs)){
