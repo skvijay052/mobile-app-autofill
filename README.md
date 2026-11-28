@@ -10,5 +10,8 @@ JDK 17, Gradle 8.9, Android SDK 35. Run gradle assembleDebug. Output: app/build/
 ## Use
 Save one or more pilgrim profiles, open the official TTD website, manually navigate to the correct form, check that visible row count and order match saved profiles, tap AUTO FILL, then confirm. Review all fields before manually submitting. Delete local details when no longer needed. ID numbers are optional. No backend or exposed JavaScript bridge. External navigation is blocked; use official Chrome portal if external authentication/payment is required.
 
+## Sri PAT form mapping (v0.2)
+Based on user-provided Sri PAT HTML: fname, age, gender, photoIdType, idProofNumber. Exact labels and row counts are checked. Select the two read-only dropdowns manually; tap AUTO FILL again to fill ID only if enabled and proof matches the saved choice. Other booking forms may not match. Simulated tests are not live tests.
+
 ## Limitations
 Authenticated live TTD form selectors and WebView login/payment have not been verified. Custom dropdowns may require manual input. Do not attempt to circumvent restrictions. This is a prototype, not audited production software. Compared with the previous Kotlin app, the package ID changes and previous saved data is not migrated; system-wide autofill and general address/email fields are not included in this safer version. Uninstall the old app if no longer needed.
