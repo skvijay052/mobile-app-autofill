@@ -16,12 +16,26 @@
   function check(condition, message) { if (!condition) throw Error(message); }
   // Model a controlled field that accepts edits only while it has focus.
   document.addEventListener('input', e => { if (document.activeElement !== e.target) e.target.value=''; });
+  const original=document.querySelector('main').cloneNode(true);
+  for(const mode of ['legacy','local']){
   function menu(name,items,next){
     const el=field(name);
     const icon=document.createElement('img');
     icon.alt='dropdown icon';icon.style.cssText='display:block;width:16px;height:16px';
     el.parentElement.append(icon);
     const trigger=name==='gender'?icon:el;
+    if(mode==='local'){
+      el.onclick=()=>{
+        if(el.parentElement.querySelector('.dropdown_scroll'))return;
+        const list=document.createElement('div');list.className='dropdown_scroll';
+        const ul=document.createElement('ul');list.append(ul);el.parentElement.append(list);
+        for(const value of items){
+          const item=document.createElement('li');item.textContent=value;ul.append(item);
+          item.onclick=()=>{el.value=value;list.remove();field(next).disabled=false;};
+        }
+      };
+      return;
+    }
     trigger.onmousedown=()=>setTimeout(()=>{
       const list=document.createElement('div');
       list.setAttribute('role','listbox');
@@ -34,7 +48,7 @@
       }
     },25);
   }
-  menu('gender',['Male','Female'],'idType');
+  menu('gender',['Male','Female','Transgender'],'idType');
   menu('idType',['Aadhar Card','Passport'],'idNumber');
   const first = await run();
   check(first.filled === 11, 'expected eleven first-pass edits: '+JSON.stringify(first));
@@ -53,6 +67,10 @@
   check((await run()).filled===1 && field('idNumber').value==='TEST123','proof retry failed');
   document.body.append(document.querySelector('main').cloneNode(true));
   check(!!(await run()).error,'ambiguous forms accepted');
+  document.querySelectorAll('main').forEach(el=>el.remove());
+  document.body.prepend(original.cloneNode(true));
+  data.replaceGeneral=false;
+  }
   document.querySelector('output').textContent='PASS';
 })().catch(e => document.querySelector('output').textContent=e.message);
 </script>

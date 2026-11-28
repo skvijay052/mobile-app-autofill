@@ -19,5 +19,8 @@ Supports the supplied Sri PAT form and Laksha Kumkumarchana Seva HTML. Seva adds
 ## v0.7 — exact supplied Seva dropdowns
 Saved Gender choices: Male, Female, Transgender. Saved Photo ID Proof choices: Aadhaar Card, Passport (older Aadhaar values migrate in the editor). Select only a uniquely matching visible list item in the current field's own dropdown_scroll menu. Never alter disabled or read-only fields directly. The form-not-found diagnostic includes recognized field names/counts only, not values. Live mobile testing still required. Other Darshan variants may have different ID options.
 
+## v0.8 — dropdown regression correction
+Prioritize the local TTD dropdown_scroll list, retaining the previous linked/role-menu behavior for compatible layouts. The Chrome regression now exercises both menu structures without weakening its assertions. No live TTD test is claimed.
+
 ## Limitations
 Authenticated live TTD form selectors and WebView login/payment have not been verified. Custom dropdowns may require manual input. Do not attempt to circumvent restrictions. This is a prototype, not audited production software. Compared with the previous Kotlin app, the package ID changes and previous saved data is not migrated; system-wide autofill and general address/email fields are not included in this safer version. Uninstall the old app if no longer needed.
