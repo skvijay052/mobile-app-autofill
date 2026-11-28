@@ -31,14 +31,14 @@ jobs:
           google-chrome --headless --no-sandbox --disable-gpu --virtual-time-budget=20000 --dump-dom http://127.0.0.1:8765/tests/seva.html > "$RUNNER_TEMP/seva-result.html"
           grep -o '<output id="result">[^<]*</output>' "$RUNNER_TEMP/seva-result.html"
           grep -q '<output id="result">PASS</output>' "$RUNNER_TEMP/seva-result.html"
-      - name: Set up Android SDK and platform 37
+      - name: Set up Android SDK and platform 37.0
         uses: android-actions/setup-android@v4
         with:
-          packages: 'platform-tools platforms;android-37 build-tools;36.0.0'
+          packages: 'platform-tools platforms;android-37.0 build-tools;36.0.0'
       - name: Verify Android SDK
         run: |
           command -v sdkmanager
-          test -f "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platforms/android-37/android.jar"
+          test -f "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platforms/android-37.0/android.jar"
       - name: Build debug APK
         run: gradle assembleDebug
       - name: Upload APK
